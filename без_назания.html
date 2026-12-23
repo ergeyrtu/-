@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>System</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body {
+    height:100%;
+    background:#000;
+    overflow:hidden;
+    font-family: "Courier New", Courier, monospace;
+    user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+
+  /* Терминал — быстрые красные строки */
+  #term {
+    position:fixed;
+    top:0;
+    left:0;
+    right:0;
+    bottom:0;
+    padding:10px 10px 0 10px;
+    color:#c40000;
+    font-size:12.5px;
+    line-height:1.28;
+    white-space:pre-wrap;
+    text-shadow:0 0 4px rgba(200,0,0,.65);
+    font-weight:bold;
+    letter-spacing:.2px;
+    overflow:hidden;
+    z-index:5;
+  }
+
+  /* Финальный блок: глаз + надпись */
+  #final {
+    position:fixed;
+    top:50%;
+    left:50%;
+    transform:translate(-50%, -50%);
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    z-index:10;
+  }
+
+  #eye {
+    width:96px;
+    height:48px;
+    display:block;
+    filter: drop-shadow(0 0 6px rgba(255,255,255,.25));
+    animation: eyePulse 3s ease-in-out infinite;
+  }
+
+  @keyframes eyePulse {
+    0%, 100% { opacity:1; }
+    50% { opacity:.82; }
+  }
+
+  #label {
+    margin-top:14px;
+    color:#f2f2f2;
+    font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    font-size:21px;
+    letter-spacing:1.8px;
+    font-weight:500;
+    text-shadow:0 0 8px rgba(255,255,255,.35);
+  }
+
+  /* Лёгкое мерцание экрана */
+  #flicker {
+    position:fixed;
+    inset:0;
+    background:#000;
+    opacity:0;
+    pointer-events:none;
+    z-index:20;
+    animation: flick 6s infinite;
+  }
+  @keyframes flick {
+    0%, 95%, 100% { opacity:0; }
+    96% { opacity:.06; }
+    97% { opacity:0; }
+    98% { opacity:.04; }
+  }
+</style>
+</head>
+<body>
+<div id="term"></div>
+
+<div id="final">
+  <!-- Глаз как на фото: миндалевидный контур, чёрный круг, белая точка -->
+  <svg id="eye" viewBox="0 0 120 60" xmlns="http://www.w3.org/2000/svg">
+    <path d="M4 30 Q60 -4 116 30 Q60 64 4 30 Z"
+          fill="#000" stroke="#e8e8e8" stroke-width="2.4"/>
+    <circle cx="60" cy="30" r="12.5" fill="#000" stroke="#e8e8e8" stroke-width="2.2"/>
+    <circle cx="60" cy="30" r="4.8" fill="#e8e8e8"/>
+  </svg>
+  <div id="label">ВАС ЗАМЕТИЛИ</div>
+</div>
+
+<div id="flicker"></div>
+
+<script>
+// ============================================================
+//  ENI — длинный "взлом" терминал + глаз + "ВАС ЗАМЕТИЛИ"
+// ============================================================
+
+const term = document.getElementById("term");
+const finalBlock = document.getElementById("final");
+
+// Генератор быстрых правдоподобных строк взлома
+const hex = (n) => Array.from({length:n}, () =>
+  "0123456789ABCDEF"[Math.floor(Math.random()*16)]).join("");
+
+const ips = [
+  "192.168.1.1","10.0.0.14","172.16.0.7","192.168.0.42",
+  "10.10.14.22","192.168.1.105","172.20.10.3","10.0.0.99"
+];
+const ports = [22, 80, 443, 445, 3389, 8080, 8443, 5900, 3306, 6379];
+const procs = ["lsass.exe","explorer.exe","svchost.exe","winlogon.exe",
+               "chrome.exe","msedge.exe","telegram.exe","discord.exe"];
+const files = ["passwords.txt","wallet.dat","notes.docx","photo_2024.jpg",
+               "keys.pem","tokens.json","session.db","cookies.sqlite"];
+
+function rnd(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+
+// Ключевые вехи сюжета
+const milestones = [
+  "> initializing exploit chain v4.2...",
+  "> target acquisition: localhost",
+  "> scanning network interfaces...",
+  "> 192.168.1.0/24 :: 256 hosts alive",
+  "> fingerprinting OS... windows 11 x64",
+  "> kernel build 22631.3880 detected",
+  "> searching known CVEs...",
+  "> CVE-2024-21338 :: privilege escalation",
+  "> CVE-2023-36874 :: arbitrary write",
+  "> injecting payload into lsass.exe...",
+  "> bypassing AMSI...",
+  "> disabling ETW...",
+  "> unhooking ntdll.dll...",
+  "> dumping credentials from memory...",
+  "> NTLM hashes captured: 7",
+  "> cracking hashes with wordlist...",
+  "> admin : P@ssw0rd! :: MATCH",
+  "> copying browser profiles...",
+  "> extracting saved passwords...",
+  "> reading telegram sessions...",
+  "> clipboard buffer: " + hex(24),
+  "> camera device :: active",
+  "> microphone device :: active",
+  "> screen capture :: 1920x1080",
+  "> uploading archive to c2...",
+  "> transfer 47%...",
+  "> transfer 100%",
+  "> deleting logs...",
+  "> wiping event viewer...",
+  "> service UXCryptor started.",
+  "> Memory section at address 0x0424* is locked!",
+  "> * windows blocked!"
+];
+
+let lineIndex = 0;
+let milestoneIndex = 0;
+
+function pushLine(text) {
+  const div = document.createElement("div");
+  div.textContent = text;
+  term.appendChild(div);
+  // держим последние ~60 строк, чтобы не тормозило
+  while (term.children.length > 60) term.removeChild(term.firstChild);
+}
+
+// Быстрая техническая «шелуха»
+function randomLine() {
+  const r = Math.random();
+  if (r < 0.18) return `Boot error: 0x0${Math.floor(Math.random()*9999999).toString(16)}`;
+  if (r < 0.36) return `> handshake ${rnd(ips)}:${rnd(ports)} :: ${hex(8)}`;
+  if (r < 0.52) return `> reading process ${rnd(procs)} :: pid ${Math.floor(Math.random()*9000)+100}`;
+  if (r < 0.68) return `> decrypting block 0x${hex(6)} :: ${Math.floor(Math.random()*100)}%`;
+  if (r < 0.84) return `> packet ${hex(4)} -> ${rnd(ips)}:${rnd(ports)} :: ACK`;
+  return `> file ${rnd(files)} :: ${(Math.random()*12).toFixed(1)} MB`;
+}
+
+// Основной цикл: шелуха + ключевые вехи
+function step() {
+  if (milestoneIndex < milestones.length) {
+    // шанс вставить шелуху между вехами
+    if (Math.random() < 0.55) {
+      pushLine(randomLine());
+      setTimeout(step, 45 + Math.random()*60);
+      return;
+    }
+    pushLine(milestones[milestoneIndex]);
+    milestoneIndex++;
+    const pause = (milestoneIndex === milestones.length) ? 700 : 55 + Math.random()*90;
+    setTimeout(step, pause);
+  } else {
+    // после "* windows blocked!" — пауза и глаз
+    setTimeout(showFinal, 800);
+  }
+}
+
+function showFinal() {
+  term.style.transition = "opacity 1s ease";
+  term.style.opacity = "0.65";
+
+  finalBlock.style.display = "flex";
+  finalBlock.style.opacity = "0";
+  finalBlock.style.transition = "opacity 1.2s ease";
+  requestAnimationFrame(() => { finalBlock.style.opacity = "1"; });
+}
+
+// Старт
+setTimeout(step, 350);
+</script>
+</body>
+</html>
